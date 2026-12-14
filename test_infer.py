@@ -25,6 +25,10 @@ def trial(arms,method='mean',paired=False):
 assert holm([.03,.01,.04])==[.06,.03,.06]
 a=dict(A=[1,2,3],B=[3,4,5])
 p=trial(a)['pairs'][0]
+assert p['leave_one_out']['deletions']==6
+assert p['leave_one_out']['min']==1.5 and p['leave_one_out']['max']==2.5
+u=trial(dict(A=[1,2,3],B=[1,2,9]),paired=True)['pairs'][0]['leave_one_out']
+assert u['deletions']==3 and u['crosses_zero'] and u['min']==0 and u['max']==3
 assert p['df']==4 and p['effect']==2 and math.isclose(p['stat'],math.sqrt(6))
 assert math.isclose(p['p'],.07048399691021993)
 assert p['ci'][0]<0<p['ci'][1]

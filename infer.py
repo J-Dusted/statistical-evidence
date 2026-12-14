@@ -103,9 +103,23 @@ def analyze(d):
         item=dict(reference=ref,comparison=g,n=[len(x),len(y)])
         if method=='mean':
             delta=float(y.mean()-x.mean())
+            # Perturb the independent sampling unit, preserving complete pairs.
             if paired:
                 z=y-x
                 delta=float(z.mean())
+                effects=(z.sum()-z)/(len(z)-1)
+                labels=keys[g]
+            else:
+                effects=np.r_[y.mean()-(x.sum()-x)/(len(x)-1),(y.sum()-y)/(len(y)-1)-x.mean()]
+                labels=[arm+':'+key for arm in (ref,g) for key in keys[arm]]
+            lo,hi=int(effects.argmin()),int(effects.argmax())
+            item['leave_one_out']=dict(min=float(effects[lo]),max=float(effects[hi]),
+                omit_at_min=labels[lo],omit_at_max=labels[hi],deletions=len(labels),
+                unit='pair' if paired else 'unit',
+                crosses_zero=bool(effects.min()<=0<=effects.max()))
+            if item['leave_one_out']['crosses_zero']:
+                notes.append(g+' vs '+ref+': deleting one sampling unit can change direction or reach zero')
+            if paired:
                 df=len(z)-1
                 se=float(z.std(ddof=1)/math.sqrt(len(z)))
                 check=st.ttest_rel(y,x)
@@ -158,6 +172,10 @@ def analyze(d):
     dump(d/'comparison.json',result)
     lines=['# '+c['value'],spec['basis'],f"Two-sided, alpha={alpha}. Pointwise intervals. Holm across {len(result['pairs'])} pairs.",
            f"Raw {a['raw_n']}, cleaned {a['eligible_n']}, omitted after cleaning {result['omitted_after_clean']}. See membership.csv."]
+    for contrast in result['pairs']:
+        if 'leave_one_out' in contrast:
+            v=contrast['leave_one_out']
+            lines.append(f"{contrast['comparison']} minus {contrast['reference']}: delete one {v['unit']} at a time, effect range [{v['min']:.6g}, {v['max']:.6g}] {c['unit']}. Sensitivity only, not a confidence interval.")
     if 'omnibus' in result:
         lines.append(str(result['omnibus']))
     for r in result['pairs']:
