@@ -3,6 +3,17 @@ name: statistical-evidence
 description: 对科研表格或 SQLite 结果进行统计分析与结果解读。用于检查清洗口径和检验假设，比较独立组或配对样本，计算效应量、置信区间、多重校正及可追溯报告。
 ---
 
+### 先执行与题意匹配的分支
+
+先读取 /input/case.json、task.md、原文件和 SQLite 结构。列出每一个 output_contract 键及其依据。在 /app/work 写计划，最终交付 /app/output/result.json 及完整附件。脚本输出是计算证据，需要按原合同回填。对每个指标单独配置，真正重复的记录需有身份依据，连续变量不要任意分箱。逐列核对原名、别名、单位和含义，保留输入版本，按相同投影核验 SQL 行数、空值和重复次数。数据库不一致先核查来源、类型与精度。
+
+- 分组差异沿用 analysis；相关或调整分析用 model，选定连续结局 value 和定量 predictors。以下仅为独立样本的语法示例，将字段、单位、假设换成实际定义。没有分组时可省略 group 与 analysis。类别编码、分层抽样、配对、聚类、非线性和重复测量不可直接套用独立线性模型。
+- {"case_id":"demo","csv":"source.csv","value":"y","unit":"mm","numeric":["x","z"],"model":{"predictors":["x","z"],"id":"sample","independent":true,"basis":"每行一个独立试样，按预设协变量 z 调整，检查线性趋势"},"plots":true}
+- 命令如下。S=/skills/weekly-skill。推荐 Python 3.12、NumPy、SciPy、Matplotlib，缺依赖时先交可验证的描述和原始图表。运行 python "$S/test_model.py" 可自检。
+- 先运行 python "$S/audit.py" plan.json evidence。核查 mirror、failure.json 和独立性。按需运行 python "$S/infer.py" evidence 或 python "$S/model.py" evidence，最后运行 python "$S/plots.py" evidence。仅需描述统计时无需后面三步。
+- diagnostics.csv 保留记录号、拟合、残差、杠杆和 Cook 距离。逐项解释 model.json 的原始、清洗和完整案例分母。unadjusted_associations 是同一完整队列上的边际相关，Pearson 区间用 Fisher 变换，Spearman 的 p 为渐近近似。指定单对相关时只纳入这两个字段。coefficients 是有截距 OLS，分别报告经典及 HC3 标准误与逐项区间。事先确定主口径，HC3 用近似 t，不可挑较小的 p。Pearson 和 HC3 斜率分别在本模型内作 Holm 校正。检查标准化条件数、残差、影响点与删除范围。最大 Cook 距离记录已另行删一重拟合。不要自动删除标记点。
+- plots.json 绑定图与实际源表。observations 图只画纳入检验的观测，配对按单位连线。model_check 显示首个预测变量的边际散点与模型残差，不能把边际趋势写成调整后趋势。需要其他图时按题意补画，核对坐标、单位、标签字形和图注。其他模型须单独实现和复核。
+
 ## 先识别估计目标，交付可复核的结论
 
 先把题目逐问排成表，每行记录原问题、分析单位、结局及单位、暴露或对照、目标量和方向、分母、缺失处理、假设、模型、诊断、敏感性分析、结果路径。依据真实文件选方法，不能把所有任务硬塞进两组连续量脚本。明确抽样单位和重复测量结构后再计算。对二分类结局给各组事件数/分母、风险差和区间，独立稀疏表核 Fisher，配对表核不一致对。相关或回归保留原始散点、尺度、协变量依据、残差和影响点，按聚类结构给稳健区间。生存数据核事件编码、删失、时间起点和风险人数。专用分支用当前环境可用库写可重跑脚本，记录设计矩阵、参考水平、剔除记录、版本和收敛状态，不冒用 infer.py。
